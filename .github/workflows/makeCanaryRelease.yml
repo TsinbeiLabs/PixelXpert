@@ -140,7 +140,7 @@ jobs:
       run: |
         git config user.name "github-actions[bot]"
         git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-        git add version.properties MagiskModBase/module.prop latestCanary.json MagiskModuleUpdate_Xposed.json MagiskModuleUpdate_Full.json
+        git ls-files -z -- version.properties MagiskModBase/module.prop latestCanary.json MagiskModuleUpdate_Xposed.json MagiskModuleUpdate_Full.json | xargs -0 -r git add --
         if git diff --cached --quiet; then
           echo "No version metadata changes to commit."
         else

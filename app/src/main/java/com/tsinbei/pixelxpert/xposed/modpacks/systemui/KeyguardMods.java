@@ -268,7 +268,6 @@ public class KeyguardMods extends XposedModPack {
 
 		ReflectedClass.ReflectionConsumer carrierInitHook = param -> {
 			carrierTextController = param.thisObject;
-			applyCarrierTextOffset();
 			Object carrierTextCallback;
 			try {
 				carrierTextCallback = getObjectField(carrierTextController, "mCarrierTextCallback");
@@ -334,7 +333,6 @@ public class KeyguardMods extends XposedModPack {
 
 	private void setCarrierText() {
 		try {
-			applyCarrierTextOffset();
 			callMethod(getCarrierTextManager(), "updateCarrierText");
 		} catch (Throwable ignored) {} //probably not initiated yet
 	}
@@ -345,16 +343,6 @@ public class KeyguardMods extends XposedModPack {
 		} catch (Throwable t) { //field was renamed in newer SysUI versions
 			return getObjectField(carrierTextController, "carrierTextManager");
 		}
-	}
-
-	private void applyCarrierTextOffset() {
-		try {
-			TextView view = getObjectField(carrierTextController, "mView");
-			float offset = customCarrierTextEnabled
-					? -TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 8, mContext.getResources().getDisplayMetrics())
-					: 0;
-			view.setTranslationX(view.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? -offset : offset);
-		} catch (Throwable ignored) {}
 	}
 
 	private static CharSequence trimInvisibleEdges(CharSequence text) {

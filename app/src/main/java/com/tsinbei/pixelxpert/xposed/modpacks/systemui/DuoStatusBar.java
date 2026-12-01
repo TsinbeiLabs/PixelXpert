@@ -134,9 +134,11 @@ public class DuoStatusBar extends XposedModPack {
 		if (ring == null) {
 			ViewGroup end = bar.findViewById(idOf("status_bar_end_side_content"));
 			if (end == null) return;
-			// Match only the typed icon cluster, never a generic Compose clock moved to the right.
-			View compose = findIconCluster(end);
-			if (compose != null) remember(compose);
+			// SystemUI keeps both legacy and Compose indicators inside system_icons.
+			// Its identity remains stable when a generic Compose clock moves to this side.
+			View cluster = end.findViewById(idOf("system_icons"));
+			if (cluster == null) cluster = findIconCluster(end);
+			if (cluster != null) remember(cluster);
 			else {
 				View icons = end.findViewById(idOf("statusIcons"));
 				View battery = end.findViewById(idOf("battery"));

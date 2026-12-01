@@ -9,6 +9,7 @@ import static com.tsinbei.pixelxpert.xposed.utils.reflection.XposedCompat.callMe
 import static com.tsinbei.pixelxpert.xposed.utils.reflection.XposedCompat.getAdditionalInstanceField;
 import static com.tsinbei.pixelxpert.xposed.utils.reflection.XposedCompat.getBooleanField;
 import static com.tsinbei.pixelxpert.xposed.utils.reflection.XposedCompat.getObjectField;
+import static com.tsinbei.pixelxpert.xposed.utils.reflection.XposedCompat.getStaticObjectField;
 import static com.tsinbei.pixelxpert.xposed.utils.reflection.XposedCompat.setAdditionalInstanceField;
 import static com.tsinbei.pixelxpert.xposed.utils.reflection.XposedCompat.setObjectField;
 import static com.tsinbei.pixelxpert.xposed.XPrefs.Xprefs;
@@ -1319,12 +1320,14 @@ public class StatusbarMods extends XposedModPack {
 	//region clock and date related
 	private View getHostComposeView(Object[] args) {
 		try {
+			Class<?> composerClass = ReflectedClass.ofIfPossible("androidx.compose.runtime.Composer").getClazz();
+			if (composerClass == null) return null;
 			if (localViewCompositionLocal == null) {
 				Class<?> locals = ReflectedClass.of("androidx.compose.ui.platform.AndroidCompositionLocals_androidKt").getClazz();
-				localViewCompositionLocal = com.tsinbei.pixelxpert.xposed.utils.reflection.XposedCompat.callStaticMethod(locals, "getLocalView");
+				localViewCompositionLocal = getStaticObjectField(locals, "LocalView");
 			}
 			for (Object arg : args) {
-				if (arg == null || !arg.getClass().getName().contains("Composer")) continue;
+				if (!composerClass.isInstance(arg)) continue;
 				View view = (View) callMethod(arg, "consume", localViewCompositionLocal);
 				while (view != null && view != mJetpackClockView && view != mOngoingChipComposeView) {
 					view = view.getParent() instanceof View ? (View) view.getParent() : null;
@@ -1344,8 +1347,8 @@ public class StatusbarMods extends XposedModPack {
 			if (chip == null) chip = (View) mJetpackClockView.getClass()
 					.getConstructor(Context.class, android.util.AttributeSet.class, int.class)
 					.newInstance(mJetpackClockView.getContext(), null, 0);
-			callMethod(chip, "setContent", content);
 			mOngoingChipComposeView = chip;
+			callMethod(chip, "setContent", content);
 			placeOngoingChip();
 		} catch (Throwable t) {
 			Logger.log("Compose ongoing activity chip setup unavailable", t);

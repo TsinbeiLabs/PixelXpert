@@ -1,3 +1,10 @@
+**canary-602**
+
+- Fix duplicate status-bar clocks by resolving Compose LocalView from its retained field and identifying Composer by its runtime type
+- Bind Duo to SystemUI's system_icons cluster so it works with Compose battery indicators while preserving relocated clocks
+- Remove the custom carrier text translation that clipped its first letter on the lockscreen
+- Fix Canary metadata staging when the optional latestCanary.json file is absent
+
 **canary-601**
 
 - Bound community chips to remaining start-side width after native content, and observe native heads-up pin/unpin callbacks with listener cleanup
