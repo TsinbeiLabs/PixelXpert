@@ -9,7 +9,7 @@ awk -v heading="**$VERSION_NAME**" '
     found = 1
     next
   }
-  found && /^\*\*canary-[0-9]+\*\*[[:space:]]*$/ {
+  found && /^\*\*[^*]+\*\*[[:space:]]*$/ {
     exit
   }
   found && /^- / {

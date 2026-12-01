@@ -1,4 +1,4 @@
-**6.0.0**
+**canary-601**
 
 - Bound community chips to remaining start-side width after native content, and observe native heads-up pin/unpin callbacks with listener cleanup
 - Restore the latest system-requested icon visibility when disabling Duo; add short cancellable ring transitions and English/Chinese accessibility state descriptions
@@ -15,6 +15,9 @@
 - Added community source revisions, modification notices and README credits; Debug and test-signed Release/R8 builds were verified on November 30, with device validation still pending
 
 - Added an optional adaptive-brightness shortcut beside the QS brightness slider and separate portrait/landscape status-bar padding controls
+
+**6.0.0**
+
 - Fixed Gboard clipboard history limits and age filtering on Android 17 Gboard 18.6
 - Added installed AOSP Perfect Icons as a Launcher icon source, with exact activity/package mappings, native adaptive color layers, foreground-derived themed masks, per-app exclusions and cache restoration
 - Fixed in-app module updates by detaching the complete module and APK installation transaction from the app process before Package Manager replaces it
