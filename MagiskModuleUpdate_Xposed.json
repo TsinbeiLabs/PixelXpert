@@ -1,6 +1,6 @@
 {
-  "version": "6.0.0",
-  "versionCode": 600,
+  "version": "canary-602",
+  "versionCode": 602,
   "zipUrl": "https://github.com/TsinbeiLabs/PixelXpert/releases/download/v6.0.0/PixelXpert.zip",
   "changelog": "https://raw.githubusercontent.com/TsinbeiLabs/PixelXpert/stable/CanaryChangelog.md"
 }
