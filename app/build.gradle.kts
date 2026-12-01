@@ -119,8 +119,9 @@ afterEvaluate {
 
 tasks.configureEach {
 		if (name.contains("Release", ignoreCase = true)) {
+			val signingAvailable = hasReleaseSigning
 			doFirst {
-				require(hasReleaseSigning) {
+				require(signingAvailable) {
 					"Release signing requires ReleaseKey.properties or PIXELXPERT_* signing environment variables."
 				}
 			}

@@ -8,17 +8,13 @@ import android.content.Context;
 import android.os.VibrationEffect;
 
 import io.github.libxposed.api.XposedModuleInterface;
-import com.tsinbei.pixelxpert.annotations.ChildProcessModPack;
-import com.tsinbei.pixelxpert.annotations.MainProcessModPack;
 import com.tsinbei.pixelxpert.xposed.XposedModPack;
-import com.tsinbei.pixelxpert.xposed.annotations.TelecomServerModPack;
+import com.tsinbei.pixelxpert.xposed.annotations.FrameworkModPack;
 import com.tsinbei.pixelxpert.xposed.utils.SystemUtils;
 import com.tsinbei.pixelxpert.xposed.utils.reflection.ReflectedClass;
 
 @SuppressWarnings("RedundantThrows")
-@TelecomServerModPack
-@MainProcessModPack //telecom server shouldn't fall under child process checks
-@ChildProcessModPack(processNameContains = "")
+@FrameworkModPack
 public class CallVibrator extends XposedModPack {
 	public static final int DIALING = 3;
 	public static final int ACTIVE = 5;

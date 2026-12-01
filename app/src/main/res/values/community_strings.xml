@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="duo_battery_description">Battery %1$d%%</string>
+    <string name="duo_charging_description">Charging</string>
+    <string name="duo_saver_description">Battery Saver</string>
+    <string name="duo_progress_description">Download progress %1$d%%</string>
+    <string name="duo_airplane_description">Airplane mode</string>
+    <string name="duo_signal_description">SIM %1$d signal %2$d of 4</string>
+    <string name="duo_no_service_description">SIM %1$d no service</string>
+    <string name="duo_wifi_description">Wi-Fi connected</string>
+    <string name="duo_wifi_no_internet_description">Wi-Fi without internet</string>
+    <string name="dialer_hide_feedback">Hide call transcription feedback</string>
+    <string name="dialer_hide_feedback_summary">Hide transcription feedback chips and notifications in Google Phone. Reopen Phone after changing this switch.</string>
+    <string name="now_playing_status_chip">Now-playing chip</string>
+    <string name="now_playing_status_chip_summary">Show the playing track in the status bar. Hidden on the lock screen and during pinned heads-up notifications.</string>
+    <string name="notification_progress_chip">Notification progress chip</string>
+    <string name="notification_progress_chip_summary">Show the percentage for one active task, such as a download or upload. Hidden on the lock screen and during pinned heads-up notifications.</string>
+    <string name="duo_status_bar">Duo status bar</string>
+    <string name="duo_status_bar_summary">Combine battery, Wi-Fi and up to two SIM signals in a ring. Replaces the system icon cluster, including its other icons. Restart System UI after changing this switch.</string>
+    <string name="duo_status_bar_size">Ring size</string>
+    <string name="duo_download_progress">PHDP download progress</string>
+    <string name="duo_download_progress_summary">Install Punch-hole Download Progress separately and choose Duo under System → Integrations.</string>
+    <string name="documents_sort_by_date">File picker: newest first</string>
+    <string name="documents_sort_by_date_summary">Use date as the default sort order. Enable Google Files in the module scope and reopen the picker.</string>
+</resources>

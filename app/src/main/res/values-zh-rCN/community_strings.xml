@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="duo_battery_description">电量 %1$d%%</string>
+    <string name="duo_charging_description">正在充电</string>
+    <string name="duo_saver_description">省电模式</string>
+    <string name="duo_progress_description">下载进度 %1$d%%</string>
+    <string name="duo_airplane_description">飞行模式</string>
+    <string name="duo_signal_description">SIM %1$d 信号 %2$d 格，共 4 格</string>
+    <string name="duo_no_service_description">SIM %1$d 无服务</string>
+    <string name="duo_wifi_description">Wi-Fi 已连接</string>
+    <string name="duo_wifi_no_internet_description">Wi-Fi 无互联网连接</string>
+    <string name="dialer_hide_feedback">隐藏通话转写反馈</string>
+    <string name="dialer_hide_feedback_summary">隐藏 Google 电话中的转写反馈胶囊和通知。更改此开关后重新打开电话应用。</string>
+    <string name="now_playing_status_chip">正在播放胶囊</string>
+    <string name="now_playing_status_chip_summary">在状态栏显示正在播放的曲目。锁屏或显示置顶悬浮通知时隐藏。</string>
+    <string name="notification_progress_chip">通知进度胶囊</string>
+    <string name="notification_progress_chip_summary">显示一个进行中任务的百分比，例如下载或上传。锁屏或显示置顶悬浮通知时隐藏。</string>
+    <string name="duo_status_bar">Duo 状态栏</string>
+    <string name="duo_status_bar_summary">以圆环组合显示电池、Wi-Fi 和最多两张 SIM 卡信号。替换系统图标簇，包括其中的其他图标。更改此开关后重启系统界面。</string>
+    <string name="duo_status_bar_size">圆环大小</string>
+    <string name="duo_download_progress">PHDP 下载进度</string>
+    <string name="duo_download_progress_summary">单独安装 Punch-hole Download Progress，在其“系统 → 集成”中选择 Duo。</string>
+    <string name="documents_sort_by_date">文件选择器：最新优先</string>
+    <string name="documents_sort_by_date_summary">默认按日期排序。在模块作用域中启用 Google 文件应用，然后重新打开文件选择器。</string>
+</resources>

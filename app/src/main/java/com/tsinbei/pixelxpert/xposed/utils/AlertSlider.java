@@ -108,11 +108,18 @@ public abstract class AlertSlider implements SystemUtils.ChangeListener {
 
 		ReflectedClass SystemUIDialogFactoryClass = ReflectedClass.of("com.android.systemui.statusbar.phone.SystemUIDialog$Factory");
 
-		Object factory = SystemUIDialogFactoryClass.getClazz().getConstructors()[0].newInstance(context,
-				SystemUIDependencyProvider.get("com.android.systemui.statusbar.phone.SystemUIDialogManager"),
-				SystemUIDependencyProvider.get("com.android.systemui.broadcast.BroadcastDispatcher"),
-				SystemUIDependencyProvider.get("com.android.systemui.animation.DialogTransitionAnimator"),
-				null);
+		java.lang.reflect.Constructor<?> constructor = SystemUIDialogFactoryClass.getClazz().getConstructors()[0];
+		Class<?>[] types = constructor.getParameterTypes();
+		Object[] arguments = new Object[types.length];
+		for (int i = 0; i < types.length; i++) {
+			if (Context.class.isAssignableFrom(types[i])) arguments[i] = context;
+			else if (types[i].getName().contains("SystemUIDialogManager")
+					|| types[i].getName().contains("BroadcastDispatcher")
+					|| types[i].getName().contains("DialogTransitionAnimator")) {
+				arguments[i] = SystemUIDependencyProvider.get(types[i].getName());
+			}
+		}
+		Object factory = constructor.newInstance(arguments);
 
 		return  (AlertDialog) callMethod(factory, "create");
 	}

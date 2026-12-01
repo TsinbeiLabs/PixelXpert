@@ -76,6 +76,7 @@ public class ScreenOffKeys extends XposedModPack {
 	ReflectedMethod launchAssistActionMethod;
 	private Object windowMan;
 	private long mWakeTime = 0;
+	private Integer pendingWakeDisplayId;
 
 	VolumeLongPressRunnable mVolumeLongPress = new VolumeLongPressRunnable(PHYSICAL_ACTION_DEFAULT);
 	FlashAdjustLongRunnable mFlashAdjustRunnable = new FlashAdjustLongRunnable(KEYCODE_VOLUME_DOWN);
@@ -115,6 +116,26 @@ public class ScreenOffKeys extends XposedModPack {
 		try {
 			ReflectedClass PowerKeyRuleClass = ReflectedClass.of("com.android.server.policy.PhoneWindowManager$PowerKeyRule");
 			launchAssistActionMethod = ReflectedMethod.ofName(PhoneWindowManagerClass, "launchAssistAction");
+			PhoneWindowManagerClass.before("wakeUpFromWakeKey").run(param -> {
+				if (windowMan == null || param.args.length != 2
+						|| !(param.args[0] instanceof KeyEvent event)) return;
+				if (event.getKeyCode() == KEYCODE_POWER && event.getAction() == ACTION_DOWN
+						&& !deviceIsInteractive()
+						&& (keepsScreenOff(resolveAction(KEYCODE_POWER, false))
+						|| keepsScreenOff(resolveAction(KEYCODE_CAMERA, false)))) {
+					pendingWakeDisplayId = (Integer) param.args[1];
+					param.setResult(null);
+				}
+			});
+			PowerKeyRuleClass.after("getMaxMultiPressCount").run(param -> {
+				Boolean screenOff = beganFromNonInteractive(param.thisObject);
+				if (screenOff == null) return;
+				int action = resolveAction(KEYCODE_CAMERA, !screenOff);
+				boolean waitForDoublePress = screenOff ? keepsScreenOff(action)
+						: action != PHYSICAL_ACTION_DEFAULT && action != PHYSICAL_ACTION_NONE;
+				if ((int) param.getResult() < 2 && waitForDoublePress) param.setResult(2);
+			});
+			PowerKeyRuleClass.after("onPress").run(param -> wakePendingPower());
 
 			PhoneWindowManagerClass
 					.after("enableScreen")
@@ -136,8 +157,9 @@ public class ScreenOffKeys extends XposedModPack {
 									"getAction");
 						} catch (Throwable ignored){}
 
-						boolean screenIsOn = screenIsOn();
+						boolean screenIsOn = screenIsOn(param.thisObject);
 						int customAction = resolveAction(KEYCODE_POWER, screenIsOn);
+						if (actionType == ACTION_COMPLETE) finishScreenOffGesture(customAction, screenIsOn);
 
 						if (customAction != PHYSICAL_ACTION_DEFAULT) {
 							// Suppress OS handling of this long press (both ACTION_START and ACTION_COMPLETE)
@@ -156,8 +178,14 @@ public class ScreenOffKeys extends XposedModPack {
 		try {
 			ReflectedClass.of("com.android.server.GestureLauncherService")
 					.before("handleCameraGesture").run(param -> {
-						boolean screenIsOn = screenIsOn();
-						if (launchAction(resolveAction(KEYCODE_CAMERA, screenIsOn), screenIsOn, true)) {
+						boolean fromPowerDoubleTap = param.args.length <= 1
+								|| (int) param.args[1] == CAMERA_LAUNCH_SOURCE_POWER_DOUBLE_TAP;
+						boolean screenIsOn = fromPowerDoubleTap ? screenIsOn(null) : deviceIsInteractive();
+						int action = resolveAction(KEYCODE_CAMERA, screenIsOn);
+						if (fromPowerDoubleTap) finishScreenOffGesture(action, screenIsOn);
+						// Leave native camera dispatch to the host; re-entering this hook recurses.
+						if (action == PHYSICAL_ACTION_CAMERA) return;
+						if (launchAction(action, screenIsOn, true)) {
 							param.setResult(true);
 						}
 					});
@@ -296,8 +324,39 @@ public class ScreenOffKeys extends XposedModPack {
 		};
 	}
 
-	private boolean screenIsOn() { //for power button, display state isn't reliable enough because pressing power will trigger it
-		return SystemClock.uptimeMillis() - mWakeTime > 1000;
+	private Boolean beganFromNonInteractive(Object powerKeyRule) {
+		try {
+			Object pwm = powerKeyRule == null ? windowMan : getObjectField(powerKeyRule, "this$0");
+			return (Boolean) callMethod(getObjectField(pwm, "mSingleKeyGestureDetector"), "beganFromNonInteractive");
+		} catch (Throwable ignored) {
+			return null;
+		}
+	}
+
+	private boolean screenIsOn(Object powerKeyRule) {
+		Boolean beganScreenOff = beganFromNonInteractive(powerKeyRule);
+		return beganScreenOff != null ? !beganScreenOff : SystemClock.uptimeMillis() - mWakeTime > 1000;
+	}
+
+	private boolean keepsScreenOff(int action) {
+		return action != PHYSICAL_ACTION_NONE && action != PHYSICAL_ACTION_DEFAULT
+				&& action != PHYSICAL_ACTION_CAMERA && action != PHYSICAL_ACTION_ASSISTANT;
+	}
+
+	private void finishScreenOffGesture(int action, boolean screenIsOn) {
+		if (!screenIsOn && keepsScreenOff(action)) pendingWakeDisplayId = null;
+		else wakePendingPower();
+	}
+
+	private void wakePendingPower() {
+		Integer displayId = pendingWakeDisplayId;
+		if (displayId == null) return;
+		pendingWakeDisplayId = null;
+		try {
+			callMethod(windowMan, "wakeUpFromWakeKey", displayId, SystemClock.uptimeMillis(), KEYCODE_POWER, true, 0);
+		} catch (Throwable t) {
+			log("ScreenOffKeys: deferred wake failed", t);
+		}
 	}
 
 	private boolean deviceIsInteractive() {

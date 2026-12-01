@@ -22,6 +22,13 @@
 			app:iconSpaceReserved="false" />
 
 		<com.tsinbei.pixelxpert.ui.preferences.MaterialSwitchPreference
+			android:key="DocumentsSortByDate"
+			android:defaultValue="false"
+			android:title="@string/documents_sort_by_date"
+			android:summary="@string/documents_sort_by_date_summary"
+			app:iconSpaceReserved="false" />
+
+		<com.tsinbei.pixelxpert.ui.preferences.MaterialSwitchPreference
 			android:defaultValue="false"
 			android:key="pin_wireless_adb"
 			android:summary="@string/pin_wireless_adb_summary"

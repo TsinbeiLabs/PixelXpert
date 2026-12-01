@@ -75,6 +75,34 @@ Artwork originates from [elliana-wt/Pixel-Launcher-Icons](https://github.com/ell
 
 ### Community update review
 
+The November 28–30 follow-up adds an experimental **Duo status bar** (battery,
+Wi-Fi and up to two SIM signals), optional progress from separately installed
+[Punch-hole Download Progress](https://github.com/hxreborn/punch-hole-download-progress),
+Google DocumentsUI default date sorting, a now-playing title chip and a
+notification-progress chip. The two chips share a bounded start-side container,
+leave native icons intact and hide on the lock screen or during pinned heads-up
+notifications. The progress chip displays one task with determinate notification
+progress; it does not classify every task as a download. Both chips are display-only.
+Ongoing-notification protection uses the existing QS setting, not a duplicate switch.
+Lockscreen gestures now share the active window-root path across Scene and view
+pipelines, with actual double-tap detection and event-driven torch-session cleanup.
+Shortcut transparency now preserves activated/selected backgrounds and native
+drawable state. **Phone → Hide call transcription feedback** optionally removes
+Google Phone's transcription-feedback chips and notifications; reopen Phone
+after changing it.
+Duo follows system visibility changes while enabled and restores their latest state
+when disabled. Ring values use short transitions that respect disabled system
+animations, and state descriptions are available in English and Simplified Chinese.
+The chips use remaining start-side width after native content and subscribe to
+native heads-up pin/unpin events.
+Duo replaces the entire supported system icon cluster, including secondary icons;
+do not enable the standalone Duo module alongside this implementation.
+These changes require device validation. PHDP supplies progress, not a measured
+per-download network speed. Its styling and animations are not reproduced here.
+The device handoff is in [COMMUNITY_DEVICE_CHECKLIST.md](COMMUNITY_DEVICE_CHECKLIST.md).
+See [Community-NOTICE.txt](app/src/main/resources/META-INF/licenses/Community-NOTICE.txt)
+for pinned sources and modifications. The APK includes this notice and the project GPL-3.0 text.
+
 See [the November 2026 review](COMMUNITY_REVIEW.md) for the latest PixelXpert-Next follow-up items and an assessment of NativeComplements features and implementation tradeoffs.
 
 ### Build
@@ -87,6 +115,10 @@ See [the November 2026 review](COMMUNITY_REVIEW.md) for the latest PixelXpert-Ne
 Requires the Android SDK and a JDK 21+. Release builds additionally need `ReleaseKey.properties` or `PIXELXPERT_*` signing environment variables.
 
 ### Credits / Thanks
+
+- [kvmy666/duoStatusBar](https://github.com/kvmy666/duoStatusBar) — Duo ring presentation and integration design (GPL-3.0)
+- [hxreborn/punch-hole-download-progress](https://github.com/hxreborn/punch-hole-download-progress) — optional Duo download-progress protocol (GPL-3.0); installed separately
+- [hxreborn/PixelInjector](https://github.com/hxreborn/PixelInjector) — file-picker date sorting, now-playing and notification-progress chips, idle shortcut background handling, and Google Phone transcription-feedback hiding (GPL-3.0-only)
 
 - [PixelXpert](https://github.com/siavash79/PixelXpert) — brought to you by @siavash79 & @ElTifo
 - [anirudhgupta109/PixelXpert-Next](https://github.com/anirudhgupta109/PixelXpert-Next/) by Anirudh Gupta and contributors, for the features and fixes backported into this fork (GPLv3)

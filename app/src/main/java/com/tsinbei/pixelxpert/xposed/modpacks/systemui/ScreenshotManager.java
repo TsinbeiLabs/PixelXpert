@@ -44,8 +44,9 @@ public class ScreenshotManager extends XposedModPack {
 
 	@Override
 	public void onPackageLoaded(XposedModuleInterface.PackageReadyParam PRParam) throws Throwable {
-		ReflectedClass NewCaptureArgsClass = ReflectedClass.ofIfPossible("android.window.ScreenCaptureInternal.CaptureArgs"); //A16QPR2
-		ReflectedClass CaptureArgsClass = ReflectedClass.ofIfPossible("android.window.ScreenCapture.CaptureArgs"); //A16QPR1
+		ReflectedClass NewCaptureArgsClass = ReflectedClass.ofIfPossible("android.window.ScreenCaptureInternal$CaptureArgs"); //A16QPR2
+		ReflectedClass CaptureArgsClass = ReflectedClass.ofIfPossible("android.window.ScreenCapture$CaptureArgs"); //A16QPR1
+		ReflectedClass ScreenCaptureParamsClass = ReflectedClass.ofIfPossible("android.window.ScreenCapture$ScreenCaptureParams"); //A17
 		ReflectedClass TakeScreenshotExecutorImplClass = ReflectedClass.of("com.android.systemui.screenshot.TakeScreenshotExecutorImpl");
 		ReflectedClass ScreenshotSoundControllerImplClass = ReflectedClass.ofIfPossible("com.android.systemui.screenshot.ScreenshotSoundControllerImpl");
 
@@ -64,13 +65,15 @@ public class ScreenshotManager extends XposedModPack {
 					});
 		}
 
-		NewCaptureArgsClass
+		for (ReflectedClass captureClass : new ReflectedClass[]{NewCaptureArgsClass, ScreenCaptureParamsClass}) {
+		captureClass
 				.afterConstruction()
 				.run(param -> {
 					if(ScreenshotChordInsecure) {
-						setObjectField(param.thisObject, "mSecureContentPolicy", 1); //No source available. but apparently 1 works.
+						setObjectField(param.thisObject, "mSecureContentPolicy", 1); //SECURE_CONTENT_POLICY_CAPTURE
 					}
 				});
+		}
 
 		CaptureArgsClass
 				.afterConstruction()

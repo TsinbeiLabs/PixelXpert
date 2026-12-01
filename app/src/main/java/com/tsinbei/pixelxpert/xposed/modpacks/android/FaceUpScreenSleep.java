@@ -13,11 +13,7 @@ import android.os.SystemClock;
 import android.util.SparseArray;
 
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
 
-import io.github.libxposed.api.XposedInterface;
 import io.github.libxposed.api.XposedModuleInterface;
 import com.tsinbei.pixelxpert.xposed.XposedModPack;
 import com.tsinbei.pixelxpert.xposed.annotations.FrameworkModPack;
@@ -31,12 +27,9 @@ public class FaceUpScreenSleep extends XposedModPack {
 	public static final int DEFAULT_DISPLAY_GROUP = 0;
 	public static final int GO_TO_SLEEP_REASON_TIMEOUT = 2;
 	static final int WAKE_LOCK_STAY_AWAKE = 1 << 5;
-	private static final boolean FLAG_DEBUG = false;
 	long mFirstStableMillis = 0;
-	boolean mIsMoving = true;
 	private Object mPowerManagerServiceInstance;
 	long mLastSleepOrderMillis = 0;
-	public long minimumSleepTime = 0;
 	private static boolean SleepOnFlatScreen = false;
 	public static long FlatStandbyTimeMillis = 5000;
 	private static boolean SleepOnFlatRespectWakeLock = true;
@@ -51,7 +44,16 @@ public class FaceUpScreenSleep extends XposedModPack {
 		SleepOnFlatScreen = Xprefs.getBoolean("SleepOnFlatScreen", false);
 		FlatStandbyTimeMillis = Xprefs.getSliderInt("FlatStandbyTime", 5) * 1000L;
 		SleepOnFlatRespectWakeLock = Xprefs.getBoolean("SleepOnFlatRespectWakeLock", true);
-		resetTime("pref update");
+		mFirstStableMillis = 0;
+		if (mPowerManagerServiceInstance != null) {
+			try {
+				Object detector = getObjectField(mPowerManagerServiceInstance, "mFaceDownDetector");
+				callMethod(detector, "readValuesFromDeviceConfig");
+				callMethod(detector, "updateActiveState");
+			} catch (Throwable t) {
+				log("FaceUpScreenSleep: detector update unavailable", t);
+			}
+		}
 	}
 
 	@Override
@@ -59,40 +61,42 @@ public class FaceUpScreenSleep extends XposedModPack {
 		ReflectedClass FaceDownDetectorClass = ReflectedClass.of("com.android.server.power.FaceDownDetector");
 		ReflectedClass PowerManagerServiceClass = ReflectedClass.of("com.android.server.power.PowerManagerService");
 
-		List<Set<XposedInterface.HookHandle>> unHooks = new ArrayList<>();
-		unHooks.add(PowerManagerServiceClass
+		PowerManagerServiceClass
 				.after("updatePowerStateLocked")
 				.run(param -> {
 					mPowerManagerServiceInstance = param.thisObject;
-					unHooks.get(0).forEach(XposedInterface.HookHandle::unhook);
-					unHooks.clear();
-				}));
+				});
+		FaceDownDetectorClass.before("isEnabled").run(param -> {
+			if (SleepOnFlatScreen) param.setResult(true);
+		});
 
 		FaceDownDetectorClass
 				.after("onSensorChanged")
 				.run(param -> {
 					//noinspection ConstantValue
-					if(!SleepOnFlatScreen || getBooleanField(param.thisObject, "mFaceDown")) return; //device is already facing down or feature not enabled
+					if (!SleepOnFlatScreen || mPowerManagerServiceInstance == null
+							|| getBooleanField(param.thisObject, "mFaceDown")) {
+						mFirstStableMillis = 0;
+						return;
+					}
 
 					SensorEvent event = (SensorEvent) param.args[0];
 					long currentTimeNanos = event.timestamp;
 					long currentTimeMillis = currentTimeNanos / 1_000_000L;
-
-					if(currentTimeMillis < minimumSleepTime) return;
 
 					Object mPowerGroups = getObjectField(mPowerManagerServiceInstance, "mPowerGroups");
 					Object defaultPowerGroup = callMethod(mPowerGroups, "get", DEFAULT_DISPLAY_GROUP);
 
 					if(!(event.values[2] > FACE_UP_Z_THRESHOLD))
 					{
-						resetTime("direction");
+						mFirstStableMillis = 0;
 						return; //not facing up
 					}
 
 					long lastUserActivityMillis = (long) callMethod(defaultPowerGroup, "getLastUserActivityTimeLocked");
 
 					if(SystemClock.uptimeMillis() - lastUserActivityMillis < FlatStandbyTimeMillis) {
-						resetTime("user activity");
+						mFirstStableMillis = 0;
 						return; //user is touching the screen
 					}
 
@@ -100,33 +104,27 @@ public class FaceUpScreenSleep extends XposedModPack {
 
 					boolean moving = currentTimeNanos - getLongField(param.thisObject, "mPrevAccelerationTime") <= mTimeThreshold.toNanos();
 
-					if(mIsMoving && !moving) {
-						mIsMoving = false;
-						mFirstStableMillis = currentTimeMillis;
-					}
-					else if(!mIsMoving && moving) {
-						mIsMoving = true;
-					}
-
-					if(mIsMoving || currentTimeMillis < minimumSleepTime)
-					{
-						resetTime("movement");
+					if (moving) {
+						mFirstStableMillis = 0;
 						return; //not stationary enough
 					}
+					if (mFirstStableMillis == 0) mFirstStableMillis = currentTimeMillis;
+					if (currentTimeMillis - mFirstStableMillis < FlatStandbyTimeMillis) return;
 
 					if(SleepOnFlatRespectWakeLock)
 					{
-						callMethod(mPowerManagerServiceInstance, "updatePowerStateLocked");
 						int wakeLockSummary = getIntField(mPowerManagerServiceInstance, "mWakeLockSummary");
-						if((wakeLockSummary & WAKE_LOCK_STAY_AWAKE) != 0) {
-							resetTime("wake lock");
+						int groupSummary = (int) callMethod(defaultPowerGroup, "getWakeLockSummaryLocked");
+						if (((wakeLockSummary | groupSummary) & WAKE_LOCK_STAY_AWAKE) != 0) {
+							mFirstStableMillis = 0;
 							return; //wake lock detected
 						}
 					}
 
 					if((currentTimeMillis - mLastSleepOrderMillis) > 5000) { //avoid multiple sleep orders
 						mLastSleepOrderMillis = currentTimeMillis;
-						callMethod(mPowerManagerServiceInstance, "goToSleepInternal", getPowerGroupIDs(), SystemClock.uptimeMillis(), GO_TO_SLEEP_REASON_TIMEOUT, 0 /* flag */);
+						callMethod(mContext.getSystemService(Context.POWER_SERVICE), "goToSleep",
+								SystemClock.uptimeMillis(), GO_TO_SLEEP_REASON_TIMEOUT, 0);
 					}
 				});
 	}
@@ -147,12 +145,5 @@ public class FaceUpScreenSleep extends XposedModPack {
 			}
 		}
 		return mGroupIDs;
-	}
-	private void resetTime(String reason) {
-		if(FLAG_DEBUG)
-		{
-			log("resetting time for " + reason);
-		}
-		minimumSleepTime = SystemClock.elapsedRealtime() + FlatStandbyTimeMillis;
 	}
 }

@@ -139,6 +139,13 @@ public class VolumeTile extends XposedModPack {
 					}
 				});
 
+		QSTileImplClass.before("handleLongClick").run(param -> {
+			if (param.thisObject == mTile) {
+				handleVolumeLongClick();
+				param.setResult(null);
+			}
+		});
+
 		CustomTileClass
 				.before("getLongClickIntent")
 				.run(param -> {

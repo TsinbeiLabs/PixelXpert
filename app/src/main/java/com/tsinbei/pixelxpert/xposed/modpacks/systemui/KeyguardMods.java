@@ -1,6 +1,5 @@
 package com.tsinbei.pixelxpert.xposed.modpacks.systemui;
 
-import static android.graphics.Color.TRANSPARENT;
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 import static com.tsinbei.pixelxpert.xposed.utils.reflection.XposedCompat.getBooleanField;
@@ -10,32 +9,19 @@ import static com.tsinbei.pixelxpert.xposed.modpacks.systemui.BatteryDataProvide
 import static com.tsinbei.pixelxpert.xposed.utils.SystemUtils.idOf;
 import static com.tsinbei.pixelxpert.xposed.utils.reflection.HookHelper.callMethod;
 import static com.tsinbei.pixelxpert.xposed.utils.reflection.HookHelper.getObjectField;
-import static com.tsinbei.pixelxpert.xposed.utils.toolkit.ColorUtils.getColorAttrDefaultColor;
 
 import android.annotation.SuppressLint;
 import android.app.WallpaperManager;
 import android.content.Context;
-import android.content.res.ColorStateList;
-import android.content.res.Resources;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.ColorFilter;
-import android.graphics.Outline;
-import android.graphics.Rect;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.DrawableWrapper;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.constraintlayout.widget.ConstraintSet;
 
-import java.lang.ref.WeakReference;
 import java.util.regex.Pattern;
 
 import io.github.libxposed.api.XposedModuleInterface;
@@ -56,7 +42,6 @@ public class KeyguardMods extends XposedModPack {
 	public static final String EXTRA_TEMPERATURE = "temperature";
 
 	private static final Object WALLPAPER_DIM_AMOUNT_DIMMED = 0.6F; //DefaultDeviceEffectsApplier
-	private static final ThreadLocal<Boolean> isRenderingShortcut = ThreadLocal.withInitial(() -> false);
 
 	private float max_charging_current = 0;
 	private float max_charging_voltage = 0;
@@ -86,9 +71,6 @@ public class KeyguardMods extends XposedModPack {
 	private static boolean TemperatureUnitF = false;
 	//endregion
 
-	//region keyguard bottom area shortcuts and transparency
-	private static boolean transparentBGcolor = false;
-	//endregion
 
 	//region hide user avatar
 	private boolean HideLockScreenUserAvatar = false;
@@ -117,7 +99,6 @@ public class KeyguardMods extends XposedModPack {
 
 		KeyGuardDimAmount = Xprefs.getSliderFloat( "KeyGuardDimAmount", -1f) / 100f;
 
-		transparentBGcolor = Xprefs.getBoolean("KeyguardBottomButtonsTransparent", false);
 
 		if (Key.length > 0) {
 			switch (Key[0]) {
@@ -150,83 +131,9 @@ public class KeyguardMods extends XposedModPack {
 		ReflectedClass CentralSurfacesImplClass = ReflectedClass.of("com.android.systemui.statusbar.phone.CentralSurfacesImpl");
 		ReflectedClass NotificationPanelViewControllerClass = ReflectedClass.of("com.android.systemui.shade.NotificationPanelViewController"); //used to launch camera
 		ReflectedClass AmbientDisplayConfigurationClass = ReflectedClass.of("android.hardware.display.AmbientDisplayConfiguration");
-		ReflectedClass DefaultShortcutsSectionClass = ReflectedClass.of("com.android.systemui.keyguard.ui.view.layout.sections.DefaultShortcutsSection");
 		ReflectedClass SmartspaceSectionClass = ReflectedClass.of("com.android.systemui.keyguard.ui.view.layout.sections.SmartspaceSection");
 		ReflectedClass DefaultNotificationStackScrollLayoutSectionClass = ReflectedClass.of("com.android.systemui.keyguard.ui.view.layout.sections.DefaultNotificationStackScrollLayoutSection");
 		ReflectedClass KeyguardIndicationControllerGoogleClass = ReflectedClass.of("com.google.android.systemui.statusbar.KeyguardIndicationControllerGoogle");
-		ReflectedClass ShortcutElementProviderClass = ReflectedClass.ofIfPossible("com.android.systemui.keyguard.ui.composable.elements.ShortcutElementProvider");
-		ReflectedClass NotificationShadeWindowViewClass = ReflectedClass.of("com.android.systemui.shade.NotificationShadeWindowView");
-		ReflectedClass BackgroundKtClass = ReflectedClass.of("androidx.compose.foundation.BackgroundKt");
-		ReflectedClass IconKtClass = ReflectedClass.of("androidx.compose.material3.IconKt");
-		ReflectedClass KeyguardQuickAffordanceViewBinderClass = ReflectedClass.ofIfPossible("com.android.systemui.keyguard.ui.binder.KeyguardQuickAffordanceViewBinder");
-		ReflectedClass KeyguardQuickAffordanceViewClass = ReflectedClass.ofIfPossible("com.android.systemui.keyguard.ui.view.KeyguardQuickAffordanceView");
-
-		NotificationShadeWindowViewClass
-				.after("onAttachedToWindow")
-				.run(param -> {
-					ViewGroup thisView = param.getThisObject();
-					ControlledLaunchableImageViewBackgroundDrawable.captureDrawable(thisView.findViewById(idOf("start_button")));
-					ControlledLaunchableImageViewBackgroundDrawable.captureDrawable(thisView.findViewById(idOf("end_button")));
-				});
-
-		// Compose-based shortcuts transparency
-		ShortcutElementProviderClass
-				.before("KeyguardShortcut")
-				.run(param -> isRenderingShortcut.set(true));
-
-		ShortcutElementProviderClass
-				.after("KeyguardShortcut")
-				.run(param -> isRenderingShortcut.set(false));
-
-		BackgroundKtClass
-				.before(Pattern.compile("background.*|m.*background.*"))
-				.run(param -> {
-					//noinspection DataFlowIssue
-					if (transparentBGcolor && isRenderingShortcut.get() && param.args.length == 3 && param.args[1] instanceof Long) {
-						param.args[1] = 0L; // Color.Transparent
-					}
-				});
-
-		IconKtClass
-				.before(Pattern.compile("Icon.*|m.*Icon.*"))
-				.run(param -> {
-					//noinspection DataFlowIssue
-					if (transparentBGcolor && isRenderingShortcut.get() && param.args.length >= 4 && param.args[3] instanceof Long) {
-						int wallpaperTextColorAccent = getColorAttrDefaultColor(
-								mContext,
-								mContext.getResources().getIdentifier("wallpaperTextColorAccent", "attr", mContext.getPackageName()));
-						param.args[3] = ((long) wallpaperTextColorAccent) << 32;
-					}
-				});
-
-		KeyguardQuickAffordanceViewBinderClass
-				.after("bind").run(param -> ControlledLaunchableImageViewBackgroundDrawable.captureDrawable(param.getArg(0)));
-
-		KeyguardQuickAffordanceViewClass
-				.afterConstruction()
-				.run(param -> ControlledLaunchableImageViewBackgroundDrawable.captureDrawable(param.getThisObject()));
-
-		KeyguardQuickAffordanceViewClass
-				.after("setBackground")
-				.run(param -> ControlledLaunchableImageViewBackgroundDrawable.captureDrawable(param.getThisObject()));
-
-		DefaultShortcutsSectionClass
-				.after("addViews")
-				.run(param -> {
-					Resources res = mContext.getResources();
-
-					ControlledLaunchableImageViewBackgroundDrawable.captureDrawable(
-							callMethod(param.args[0], "findViewById", res.getIdentifier(
-									"end_button",
-									"id",
-									mContext.getPackageName())));
-
-					ControlledLaunchableImageViewBackgroundDrawable.captureDrawable(
-							callMethod(param.args[0], "findViewById", res.getIdentifier(
-									"start_button",
-									"id",
-									mContext.getPackageName())));
-				});
 
 		DefaultNotificationStackScrollLayoutSectionClass
 				.after("applyConstraints")
@@ -510,172 +417,4 @@ public class KeyguardMods extends XposedModPack {
 		}
 	}
 
-	public static class ControlledLaunchableImageViewBackgroundDrawable extends DrawableWrapper
-	{
-		Context mContext;
-		Drawable mDrawable;
-		WeakReference<ImageView> parentImageViewReference;
-
-		public static void captureDrawable(ImageView imageView)
-		{
-			if (imageView == null) return;
-			try {
-				Drawable background = imageView.getBackground();
-				if (background == null || background instanceof ControlledLaunchableImageViewBackgroundDrawable) return;
-
-				background = new ControlledLaunchableImageViewBackgroundDrawable(background.getCurrent().mutate(), imageView);
-				imageView.setBackground(background);
-
-			} catch (Throwable ignored) {}
-		}
-		@NonNull
-		@Override
-		public Drawable mutate()
-		{
-			return new ControlledLaunchableImageViewBackgroundDrawable(mDrawable.mutate(), parentImageViewReference.get());
-		}
-		public ControlledLaunchableImageViewBackgroundDrawable(Drawable drawable, ImageView parentView)
-		{
-			super(drawable);
-			parentImageViewReference = new WeakReference<>(parentView);
-			mContext = parentView.getContext();
-			mDrawable = drawable;
-		}
-		@Override
-		public void setTint(int tintColor)
-		{
-			if(!transparentBGcolor)
-			{
-				mDrawable.setTint(tintColor);
-			}
-			else
-			{
-				mDrawable.setTint(TRANSPARENT);
-			}
-		}
-
-		@Override
-		public void setTintList(ColorStateList tintList) {
-			if(transparentBGcolor)
-			{
-				mDrawable.setTint(TRANSPARENT);
-
-				ImageView parentView = parentImageViewReference.get();
-				if (parentView != null && parentView.getDrawable() != null) {
-					@SuppressLint("DiscouragedApi") int wallpaperTextColorAccent = getColorAttrDefaultColor(
-							mContext,
-							mContext.getResources().getIdentifier("wallpaperTextColorAccent", "attr", mContext.getPackageName()));
-
-					parentView.getDrawable().setTint(wallpaperTextColorAccent);
-				}
-			}
-			else
-			{
-				mDrawable.setTintList(tintList);
-			}
-		}
-
-		@Override
-		public void draw(@NonNull Canvas canvas) {
-			mDrawable.draw(canvas);
-		}
-
-		@Override
-		public void jumpToCurrentState()
-		{
-			mDrawable.jumpToCurrentState();
-		}
-
-		@Override
-		public void setAlpha(int alpha) {
-			mDrawable.setAlpha(alpha);
-		}
-
-		@Override
-		public void setColorFilter(@Nullable ColorFilter colorFilter) {
-			if(!transparentBGcolor)
-			{
-				mDrawable.setColorFilter(colorFilter);
-			}
-		}
-
-		@Override
-		public boolean getPadding(@NonNull Rect padding)
-		{
-			return mDrawable.getPadding(padding);
-		}
-
-		@Override
-		public int getMinimumHeight()
-		{
-			return mDrawable.getMinimumHeight();
-		}
-
-		@Override
-		public int getMinimumWidth()
-		{
-			return mDrawable.getMinimumWidth();
-		}
-
-		@Override
-		public boolean isStateful()
-		{
-			return mDrawable.isStateful();
-		}
-
-		@Override
-		public boolean setVisible(boolean visible, boolean restart)
-		{
-			return mDrawable.setVisible(visible, restart);
-		}
-
-		@Override
-		public void getOutline(@NonNull Outline outline)
-		{
-			mDrawable.getOutline(outline);
-		}
-
-		@Override
-		public boolean isProjected()
-		{
-			return mDrawable.isProjected();
-		}
-
-		@Override
-		public void setBounds(@NonNull Rect bounds)
-		{
-			mDrawable.setBounds(bounds);
-		}
-
-		@Override
-		public void setBounds(int l, int t, int r, int b)
-		{
-			mDrawable.setBounds(l,t,r,b);
-		}
-
-		@NonNull
-		@Override
-		public Drawable getCurrent()
-		{
-			return mDrawable.getCurrent();
-		}
-
-		@Override
-		public boolean setState(@NonNull int[] stateSet)
-		{
-			return mDrawable.setState(stateSet);
-		}
-
-		@Override
-		public int getIntrinsicWidth()
-		{
-			return mDrawable.getIntrinsicWidth();
-		}
-
-		@Override
-		public int getIntrinsicHeight()
-		{
-			return mDrawable.getIntrinsicHeight();
-		}
-	}
 }

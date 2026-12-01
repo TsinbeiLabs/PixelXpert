@@ -53,7 +53,6 @@ public class XPLauncher extends XposedModule implements ServiceConnection {
 	private CountDownLatch rootProxyCountdown = new CountDownLatch(1);
 	private static IPixelXpertProxy rootProxyIPC;
 	private static final Queue<ProxyRunnable> proxyQueue = new LinkedList<>();
-	private static boolean TELECOM_SERVER_LOADED = false;
 	private static final int PREFS_LOAD_MAX_ATTEMPTS = 30;
 	private static final int PREFS_LOAD_RETRY_DELAY_MILLIS = 1000;
 	private boolean hookTesterLoaded = false;
@@ -81,7 +80,9 @@ public class XPLauncher extends XposedModule implements ServiceConnection {
 
 	@Override
 	public boolean onHotReloading(@NonNull XposedModuleInterface.HotReloadingParam param) {
-		return true;
+		// Modpacks still own live views, receivers and threads from the old class loader.
+		// Releasing hooks alone cannot retire those objects safely.
+		return false;
 	}
 
 	@Override
@@ -105,7 +106,7 @@ public class XPLauncher extends XposedModule implements ServiceConnection {
 
 		hook17BetaAudioManagerSRWorkaround(PRParam);
 
-		if (isSystemServer && !PRParam.getPackageName().equals(Constants.TELECOM_SERVER_PACKAGE)) {
+		if (isSystemServer) {
 			// PackageReady can arrive after PhoneWindowManager.init on newer systems.
 			// Initialize here when the system context is already available, while keeping
 			// the policy hook below as a fallback for earlier boot stages.
@@ -124,14 +125,12 @@ public class XPLauncher extends XposedModule implements ServiceConnection {
 					});
 		}
 
-		if(!isSystemServer || PRParam.getPackageName().equals(Constants.TELECOM_SERVER_PACKAGE)) {
+		if(!isSystemServer) {
 			ReflectedClass.of(Instrumentation.class)
 					.after("newApplication")
 					.run(this, param -> {
 				try {
-					if (mContext == null || (PRParam.getPackageName().equals(Constants.TELECOM_SERVER_PACKAGE) && !TELECOM_SERVER_LOADED)) {
-						if (PRParam.getPackageName().equals(Constants.TELECOM_SERVER_PACKAGE))
-							TELECOM_SERVER_LOADED = true;
+					if (mContext == null) {
 
 						mContext = (Context) param.args[param.args.length - 1];
 

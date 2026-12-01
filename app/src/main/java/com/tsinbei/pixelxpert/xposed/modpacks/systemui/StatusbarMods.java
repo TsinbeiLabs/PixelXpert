@@ -40,6 +40,9 @@ import android.text.Spanned;
 import android.text.style.CharacterStyle;
 import android.text.style.RelativeSizeSpan;
 import android.view.Gravity;
+import android.view.Display;
+import android.view.Surface;
+import android.view.WindowInsets;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -96,6 +99,8 @@ public class StatusbarMods extends XposedModPack {
 	private static boolean isJetpackClock = false;
 	public static boolean isMovingClock = false;
 	private View mJetpackClockView = null;
+	private View mOngoingChipComposeView;
+	private Object localViewCompositionLocal;
 	private static int clockPosition = POSITION_LEFT;
 	private static int mAmPmStyle = AM_PM_STYLE_GONE;
 	private static boolean mShowSeconds = false;
@@ -144,6 +149,7 @@ public class StatusbarMods extends XposedModPack {
 	private static int NotificationIconLimit = 4;
 	private Object AODNIC;
 	private Object SBNIC;
+	private View mAodNicView;
 	private ViewGroup mStatusbarStartSide = null;
 	private View mCenteredIconArea = null;
 	private LinearLayout mSystemIconArea = null;
@@ -157,6 +163,8 @@ public class StatusbarMods extends XposedModPack {
 	private LinearLayout mLeftVerticalSplitContainer;
 	private LinearLayout mLeftExtraRowContainer;
 	private static float SBPaddingStart = 0, SBPaddingEnd = 0;
+	private static float LandscapeSBPaddingStart = PADDING_DEFAULT, LandscapeSBPaddingEnd = PADDING_DEFAULT;
+	private View mShadeHeaderView;
 	private FrameLayout mPhoneStatusbarView;
 
 	//endregion
@@ -272,10 +280,16 @@ public class StatusbarMods extends XposedModPack {
 		}
 
 		if (AODNIC != null) {
-			setObjectField(AODNIC, "maxIcons", NotificationAODIconLimit);
+			setObjectField(AODNIC, "maxIcons", aodIconLimit());
 		}
 		if (SBNIC != null) {
 			setObjectField(SBNIC, "maxIcons", NotificationIconLimit);
+		}
+		if (mAodNicView != null) {
+			mAodNicView.post(() -> {
+				setObjectField(mAodNicView, "mMaxIcons", aodIconLimit());
+				mAodNicView.requestLayout();
+			});
 		}
 
 		List<Float> paddings = Xprefs.getSliderValues("statusbarPaddings", 0);
@@ -283,6 +297,11 @@ public class StatusbarMods extends XposedModPack {
 		if (paddings.size() > 1) {
 			SBPaddingStart = paddings.get(0);
 			SBPaddingEnd = 100f - paddings.get(1);
+		}
+		List<Float> landscapePaddings = Xprefs.getSliderValues("qsStatusbarPaddings", 0);
+		if (landscapePaddings.size() > 1) {
+			LandscapeSBPaddingStart = landscapePaddings.get(0);
+			LandscapeSBPaddingEnd = 100f - landscapePaddings.get(1);
 		}
 
 		//region BatteryBar Settings
@@ -445,6 +464,10 @@ public class StatusbarMods extends XposedModPack {
 				case "statusbarPaddings":
 					updateStatusbarHeight();
 					break;
+				case "qsStatusbarPaddings":
+					applyLandscapePadding();
+					updateStatusbarHeight();
+					break;
 				case "VolteIconEnabled":
 				case "VowifiIconEnabled":
 					if (VolteIconEnabled || VowifiIconEnabled) {
@@ -541,7 +564,7 @@ public class StatusbarMods extends XposedModPack {
 					.afterConstruction()
 					.run(param -> {
 						AODNIC = param.thisObject;
-						setObjectField(AODNIC, "maxIcons", NotificationAODIconLimit);
+						setObjectField(AODNIC, "maxIcons", aodIconLimit());
 					});
 
 			NotificationIconContainerStatusBarViewModelClass
@@ -552,6 +575,20 @@ public class StatusbarMods extends XposedModPack {
 					});
 		}
 
+		ReflectedClass.ofIfPossible("com.android.systemui.statusbar.notification.icon.ui.viewbinder.NotificationIconContainerViewBinder$bind$4")
+				.afterConstruction().run(param -> {
+					try {
+						Object model = getObjectField(param.thisObject, "$viewModel");
+						View view = (View) getObjectField(param.thisObject, "$view");
+						AODNIC = model;
+						mAodNicView = view;
+						setObjectField(model, "maxIcons", aodIconLimit());
+						setObjectField(view, "mMaxIcons", aodIconLimit());
+						view.post(view::requestLayout);
+					} catch (Throwable t) {
+						Logger.log("AOD notification icon binder unavailable", t);
+					}
+				});
 		initSwitchIcon();
 
 		//forcing a refresh on statusbar once the charging chip goes away to avoid layout issues
@@ -614,20 +651,7 @@ public class StatusbarMods extends XposedModPack {
 					@SuppressLint("DiscouragedApi")
 					View sbContentsView = ((View) param.thisObject).findViewById(idOf("status_bar_contents"));
 
-					if (SBPaddingStart == PADDING_DEFAULT && SBPaddingEnd == PADDING_DEFAULT)
-						return;
-
-					int screenWidth = mContext.getResources().getDisplayMetrics().widthPixels;
-
-					int paddingStart = SBPaddingStart == PADDING_DEFAULT
-							? sbContentsView.getPaddingStart()
-							: Math.round(SBPaddingStart * screenWidth / 100f);
-
-					int paddingEnd = SBPaddingEnd == PADDING_DEFAULT
-							? sbContentsView.getPaddingEnd()
-							: Math.round(SBPaddingEnd * screenWidth / 100f);
-
-					sbContentsView.setPaddingRelative(paddingStart, sbContentsView.getPaddingTop(), paddingEnd, sbContentsView.getPaddingBottom());
+					applyStatusbarPadding(sbContentsView);
 				});
 		//endregion
 
@@ -635,11 +659,28 @@ public class StatusbarMods extends XposedModPack {
 		//bypassing the max icon limit during measurement
 		NotificationIconContainerClass
 				.before("onMeasure")
-				.run(param -> setObjectField(param.thisObject, "mIsStaticLayout", false));
+				.run(param -> {
+					if (param.thisObject == mNotificationIconContainer
+							|| (mNotificationIconContainer == null && ((View) param.thisObject).getId() == idOf("notificationIcons"))) {
+						setAdditionalInstanceField(param.thisObject, "pxOriginalStaticLayout", getObjectField(param.thisObject, "mIsStaticLayout"));
+						setObjectField(param.thisObject, "mIsStaticLayout", false);
+					}
+				});
 
 		NotificationIconContainerClass
 				.after("onMeasure")
-				.run(param -> setObjectField(param.thisObject, "mIsStaticLayout", true));
+				.run(param -> {
+					Object original = getAdditionalInstanceField(param.thisObject, "pxOriginalStaticLayout");
+					if (original != null) setObjectField(param.thisObject, "mIsStaticLayout", original);
+				});
+		NotificationIconContainerClass.before("isOverflowing").run(param -> {
+			if (aodIconLimit() <= 0) return;
+			try {
+				if (param.thisObject == mAodNicView || "aod".equals(getObjectField(param.thisObject, "mLogTag"))) {
+					param.setResult(false);
+				}
+			} catch (Throwable ignored) {}
+		});
 
 		//endregion
 
@@ -672,6 +713,12 @@ public class StatusbarMods extends XposedModPack {
 					//clock/date views directly instead of looking them up by id.
 					View clock = (View) getObjectField(param.thisObject, "clock");
 					View date = (View) getObjectField(param.thisObject, "date");
+					try {
+						Object header = getObjectField(param.thisObject, "mView");
+						if (header instanceof View) mShadeHeaderView = (View) header;
+						else if (clock.getParent() instanceof View) mShadeHeaderView = (View) clock.getParent();
+						applyLandscapePadding();
+					} catch (Throwable ignored) { }
 
 					clock.setOnClickListener(clickListener);
 					clock.setOnLongClickListener(clickListener);
@@ -784,9 +831,23 @@ public class StatusbarMods extends XposedModPack {
 				setObjectField(formatters, "clockTextAmPmShown", new PXClockFormatter(amPmShown.toPattern()));
 				setObjectField(formatters, "clockTextAmPmGone", new PXClockFormatter(amPmGone.toPattern()));
 			});
-			isJetpackClock = (clockFormatHooks != null && !clockFormatHooks.isEmpty());
+		isJetpackClock = (clockFormatHooks != null && !clockFormatHooks.isEmpty());
 		} catch (Throwable t) {
 			Logger.log("ClockInteractor not found, skipping Android 17 Compose clock hooks.", t);
+		}
+
+		if (isJetpackClock) {
+			ReflectedClass.of("androidx.compose.ui.platform.ComposeView").after("setContent").run(param -> {
+				if (param.thisObject == mJetpackClockView) setupOngoingChipComposeView();
+			});
+			ReflectedClass.ofIfPossible("com.android.systemui.statusbar.chips.ui.compose.OngoingActivityChipsKt")
+					.before("OngoingActivityChips").run(param -> {
+						if (mOngoingChipComposeView != null && getHostComposeView(param.args) == mJetpackClockView) param.setResult(null);
+					});
+			ReflectedClass.ofIfPossible("com.android.systemui.clock.ui.composable.ClockKt")
+					.before(java.util.regex.Pattern.compile("Clock.*")).run(param -> {
+						if (mOngoingChipComposeView != null && getHostComposeView(param.args) == mOngoingChipComposeView) param.setResult(null);
+					});
 		}
 
 		ClockClass
@@ -854,6 +915,33 @@ public class StatusbarMods extends XposedModPack {
 					}
 				});
 		//endregion
+	}
+
+	private void applyStatusbarPadding(View view) {
+		if (view == null) return;
+		int rotation = view.getDisplay() == null ? Surface.ROTATION_0 : view.getDisplay().getRotation();
+		boolean landscape = rotation == Surface.ROTATION_90 || rotation == Surface.ROTATION_270;
+		float start = landscape ? LandscapeSBPaddingStart : SBPaddingStart;
+		float end = landscape ? LandscapeSBPaddingEnd : SBPaddingEnd;
+		if (start == PADDING_DEFAULT && end == PADDING_DEFAULT) return;
+		int width = view.getResources().getDisplayMetrics().widthPixels;
+		int paddingStart = start == PADDING_DEFAULT ? view.getPaddingStart() : Math.round(start * width / 100f);
+		int paddingEnd = end == PADDING_DEFAULT ? view.getPaddingEnd() : Math.round(end * width / 100f);
+		view.setPaddingRelative(paddingStart, view.getPaddingTop(), paddingEnd, view.getPaddingBottom());
+	}
+
+	private void applyLandscapePadding() {
+		View header = mShadeHeaderView;
+		if (header == null) return;
+		int rotation = header.getDisplay() == null ? Surface.ROTATION_0 : header.getDisplay().getRotation();
+		if (rotation != Surface.ROTATION_90 && rotation != Surface.ROTATION_270) return;
+		int width = header.getResources().getDisplayMetrics().widthPixels;
+		int start = LandscapeSBPaddingStart == PADDING_DEFAULT ? header.getPaddingStart()
+				: Math.round(LandscapeSBPaddingStart * width / 100f);
+		int end = LandscapeSBPaddingEnd == PADDING_DEFAULT ? header.getPaddingEnd()
+				: Math.round(LandscapeSBPaddingEnd * width / 100f);
+		header.setPaddingRelative(start, header.getPaddingTop(), end, header.getPaddingBottom());
+		header.requestLayout();
 	}
 
 	private void createCenterIconArea() {
@@ -965,7 +1053,10 @@ public class StatusbarMods extends XposedModPack {
 	}
 
 	private void repositionOngoingChip() {
-		if (isJetpackClock) return; // In Android 17, the ComposeView contains the Clock, so we can't move it!
+		if (isJetpackClock) {
+			placeOngoingChip();
+			return;
+		}
 		View ongoingChipComposeView = findComposeView(mPhoneStatusbarView.findViewById(idOf("status_bar_start_side_except_heads_up")));
 		reAddView(mNotificationContainerContainer, ongoingChipComposeView);
 	}
@@ -975,7 +1066,7 @@ public class StatusbarMods extends XposedModPack {
 		for(int i = 0; i < parent.getChildCount(); i++)
 		{
 			View child = parent.getChildAt(i);
-			if(child != null && child.getClass().getName().endsWith("ComposeView"))
+			if(child != null && child != mOngoingChipComposeView && child.getClass().getName().endsWith("ComposeView"))
 				return child;
 		}
 		return null;
@@ -1226,6 +1317,62 @@ public class StatusbarMods extends XposedModPack {
 	//endregion
 
 	//region clock and date related
+	private View getHostComposeView(Object[] args) {
+		try {
+			if (localViewCompositionLocal == null) {
+				Class<?> locals = ReflectedClass.of("androidx.compose.ui.platform.AndroidCompositionLocals_androidKt").getClazz();
+				localViewCompositionLocal = com.tsinbei.pixelxpert.xposed.utils.reflection.XposedCompat.callStaticMethod(locals, "getLocalView");
+			}
+			for (Object arg : args) {
+				if (arg == null || !arg.getClass().getName().contains("Composer")) continue;
+				View view = (View) callMethod(arg, "consume", localViewCompositionLocal);
+				while (view != null && view != mJetpackClockView && view != mOngoingChipComposeView) {
+					view = view.getParent() instanceof View ? (View) view.getParent() : null;
+				}
+				return view;
+			}
+		} catch (Throwable ignored) {}
+		return null;
+	}
+
+	private void setupOngoingChipComposeView() {
+		if (mJetpackClockView == null) return;
+		try {
+			Object content = callMethod(getObjectField(mJetpackClockView, "content"), "getValue");
+			if (content == null) return;
+			View chip = mOngoingChipComposeView;
+			if (chip == null) chip = (View) mJetpackClockView.getClass()
+					.getConstructor(Context.class, android.util.AttributeSet.class, int.class)
+					.newInstance(mJetpackClockView.getContext(), null, 0);
+			callMethod(chip, "setContent", content);
+			mOngoingChipComposeView = chip;
+			placeOngoingChip();
+		} catch (Throwable t) {
+			Logger.log("Compose ongoing activity chip setup unavailable", t);
+		}
+	}
+
+	private void placeOngoingChip() {
+		if (mOngoingChipComposeView == null || mStatusbarStartSide == null) return;
+		ViewGroup target = clockPosition == POSITION_LEFT && notificationAreaMultiRow
+				? mLeftExtraRowContainer : mStatusbarStartSide;
+		if (target == null || mOngoingChipComposeView.getParent() == target) return;
+		isMovingClock = true;
+		try {
+			if (mOngoingChipComposeView.getParent() instanceof ViewGroup parent) parent.removeView(mOngoingChipComposeView);
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT);
+			lp.gravity = Gravity.CENTER_VERTICAL;
+			int clockIndex = target.indexOfChild(mJetpackClockView);
+			target.addView(mOngoingChipComposeView, Math.min(clockIndex >= 0 ? clockIndex + 1 : 1, target.getChildCount()), lp);
+		} finally {
+			isMovingClock = false;
+		}
+	}
+
+	private int aodIconLimit() {
+		return NotificationAODIconLimit > 0 ? NotificationAODIconLimit + 1 : 0;
+	}
+
 	private void placeClock() {
 		//A17: the legacy Clock view no longer renders the statusbar time; the whole
 		//ComposeView that hosts it has to be moved instead.
@@ -1241,6 +1388,7 @@ public class StatusbarMods extends XposedModPack {
 				mJetpackClockView = findComposeView(mStatusbarStartSide);
 			}
 			if (mJetpackClockView != null) {
+				setupOngoingChipComposeView();
 				viewToMove = mJetpackClockView;
 			}
 		}
@@ -1317,6 +1465,7 @@ public class StatusbarMods extends XposedModPack {
 		} finally {
 			isMovingClock = false;
 		}
+		if (isJetpackClock) placeOngoingChip();
 	}
 
 	private final StringFormatter stringFormatter = new StringFormatter();

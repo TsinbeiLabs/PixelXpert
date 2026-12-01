@@ -1,0 +1,59 @@
+Community adaptations, 2026-11-28–30
+
+PixelXpert-Next — Anirudh Gupta and contributors
+https://github.com/anirudhgupta109/PixelXpert-Next
+GPL-3.0; review: main 2065303b / v6.1.6.
+Adapted screenshot capture classes, framework CallVibrator registration, Scene
+pulldown handoff, power-key multi-press, flat standby detection, AOD icon limits,
+Compose clock/chip separation, volume tile long-click and taskbar compatibility.
+ScreenGestures.kt (including commit 12e48893) informed the unified window-root,
+direct PulsingGestureListener and Handler-based ambient-tap implementation.
+Local Java code uses real GestureDetector double taps, selects the outermost
+active root and retires torch sessions on touch/state events without polling.
+Local namespaces, preference system and layout rules retained. Full upstream
+hot-reload lifecycle was not ported; local hot reload is refused.
+
+Duo Status Bar — kvmy666 and contributors
+https://github.com/kvmy666/duoStatusBar
+GPL-3.0; reviewed revision e959d1792f8ceeefb9b08aafd644b1597caa07a0.
+Reviewed DuoCanvasView.kt, DuoStateMonitor.kt, DuoMapping.kt, RingGeometry.kt
+and DuoIconHost.kt. DuoStatusBar.java is a simplified Java Canvas adaptation
+of the presentation/integration design, with local configuration, typed host
+selection, Android callback subscriptions and stock-view restoration.
+No Rive assets, native libraries, configuration provider or reporting system
+are included. This is not the complete upstream renderer.
+
+PixelInjector — hxreborn and contributors
+https://github.com/hxreborn/PixelInjector
+GPL-3.0-only; revision fd87b1382cd3a178a9d8ea2215576710fa0c7ed0.
+Adapted FilesSortByDate.kt in DocumentsSort.java and NowPlayingChip.kt,
+DownloadChip.kt and StatusBarChip.kt in StatusbarChips.java. Local Java code
+shares one start-side container, uses main-looper MediaSession callbacks and
+SystemUI notification snapshots, preserves native icons and uses native tint
+receivers. Configurable fonts/sides, DexKit scanning, worker/hot-reload state,
+application icons, animations and notification-icon hiding were not ported.
+The chips are display-only; progress is a determinate notification task, not
+necessarily a download. Reviewed OngoingNoDismiss.kt, then retained the existing
+local DisableOngoingNotifDismiss implementation rather than duplicating it.
+Adapted HideShortcutCircles.kt in KeyguardShortcutBackground.java, replacing
+the former destructive tint wrapper and broad Compose scope with idle-state
+drawable suppression and a Painter-lambda scope. Native background state and
+activated/selected feedback are preserved. Local preference changes invalidate
+tracked views and a Compose state; Samsung painted views and hot reload were
+not ported. Adapted DialerDechip.kt in DialerFeedback.java and
+DialerFeedbackResolver.kt: existing DexKit dependency resolves the string
+anchor, list copies remove only TRANSCRIPT_AUDIO_FEEDBACK entries, and the
+phone_feedback notification channel is suppressed while enabled. No upstream
+configuration provider, cache framework or hot-reload state is included.
+
+Punch-hole Download Progress — hxreborn and contributors
+https://github.com/hxreborn/punch-hole-download-progress
+GPL-3.0; revision 3d7a185d40cbd9644cd5ccd9cfb0a3df245b2399.
+DuoDownloadPublisher.kt reviewed for DOWNLOAD/DOWNLOAD_QUERY, active and
+integer progress fields. Only protocol interoperability is implemented;
+the upstream module must be installed separately in SystemUI's scope.
+Its gradients, opacity animation, download tracking and speed UI are not bundled.
+
+Changes made by Tsinbei PixelXpert contributors. Source is provided in the
+PixelXpert source tree. GPL-3.0 license text accompanies this notice as
+PixelXpert-GPL-3.0.txt (copied from the repository LICENSE during the build).

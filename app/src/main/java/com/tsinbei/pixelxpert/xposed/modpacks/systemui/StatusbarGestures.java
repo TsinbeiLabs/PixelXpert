@@ -46,6 +46,9 @@ public class StatusbarGestures extends XposedModPack {
 	@SuppressLint("StaticFieldLeak")
 	private static StatusbarGestures instance;
 	private Object mShadeInteractor;
+	private long mPulldownDownTime = -1;
+	private long mLastPulldownTime = -1;
+	private boolean mHandedOffToScene;
 
 	public StatusbarGestures(Context context) {
 		super(context);
@@ -93,6 +96,19 @@ public class StatusbarGestures extends XposedModPack {
 				.run(param -> mShadeInteractor = param.thisObject);
 
 		mGestureDetector = new GestureDetector(mContext, getPullDownLPListener());
+		ReflectedClass.ofIfPossible("com.android.systemui.scene.ui.view.SceneWindowRootView")
+				.after("dispatchTouchEvent")
+				.run(param -> {
+					if (!oneFingerPulldownEnabled || !(param.args[0] instanceof MotionEvent event)
+							|| event.getDownTime() != mPulldownDownTime) return;
+					mHandedOffToScene = true;
+					int action = event.getActionMasked();
+					if (event.getEventTime() > mLastPulldownTime
+							|| action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+						mLastPulldownTime = event.getEventTime();
+						mGestureDetector.onTouchEvent(event);
+					}
+				});
 
 		PhoneStatusBarViewClass
 				.after("dispatchTouchEvent")
@@ -103,6 +119,14 @@ public class StatusbarGestures extends XposedModPack {
 							param.args[0] instanceof MotionEvent
 									? (MotionEvent) param.args[0]
 									: (MotionEvent) param.args[1];
+					if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+						mPulldownDownTime = event.getDownTime();
+						mHandedOffToScene = false;
+					} else if (event.getActionMasked() == MotionEvent.ACTION_CANCEL
+							&& mHandedOffToScene && event.getDownTime() == mPulldownDownTime) {
+						return;
+					}
+					mLastPulldownTime = event.getEventTime();
 
 					MotionEvent clone = MotionEvent.obtain(event);
 					if (clone.getActionMasked() == MotionEvent.ACTION_CANCEL) {

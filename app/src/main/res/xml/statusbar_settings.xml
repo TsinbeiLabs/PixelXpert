@@ -37,6 +37,7 @@
             app:iconSpaceReserved="false" />
 
         <!--SeekBarPreference
+
             android:layout_width="wrap_content"
             android:defaultValue="50"
             android:key="centerAreaFineTune"
@@ -50,6 +51,44 @@
             android:title="@string/sbc_header"
             app:fragment="com.tsinbei.pixelxpert.ui.fragments.SBCFragment"
             app:iconSpaceReserved="false" />
+
+        <com.tsinbei.pixelxpert.ui.preferences.MaterialSwitchPreference
+            android:key="DuoStatusBar"
+            android:defaultValue="false"
+            android:title="@string/duo_status_bar"
+            android:summary="@string/duo_status_bar_summary"
+            app:iconSpaceReserved="false" />
+
+        <com.tsinbei.pixelxpert.ui.preferences.MaterialRangeSliderPreference
+            android:key="DuoStatusBarSize"
+            android:dependency="DuoStatusBar"
+            android:title="@string/duo_status_bar_size"
+            app:defaultValue="32" app:minVal="24" app:maxVal="48"
+            app:tickInterval="1" app:updatesContinuously="true"
+            app:iconSpaceReserved="false" />
+
+        <com.tsinbei.pixelxpert.ui.preferences.MaterialSwitchPreference
+            android:key="DuoDownloadProgress"
+            android:dependency="DuoStatusBar"
+            android:defaultValue="false"
+            android:title="@string/duo_download_progress"
+            android:summary="@string/duo_download_progress_summary"
+            app:iconSpaceReserved="false" />
+
+        <com.tsinbei.pixelxpert.ui.preferences.MaterialSwitchPreference
+            android:key="NowPlayingStatusChip"
+            android:defaultValue="false"
+            android:title="@string/now_playing_status_chip"
+            android:summary="@string/now_playing_status_chip_summary"
+            app:iconSpaceReserved="false" />
+
+        <com.tsinbei.pixelxpert.ui.preferences.MaterialSwitchPreference
+            android:key="NotificationProgressChip"
+            android:defaultValue="false"
+            android:title="@string/notification_progress_chip"
+            android:summary="@string/notification_progress_chip_summary"
+            app:iconSpaceReserved="false" />
+
 
         <com.tsinbei.pixelxpert.ui.preferences.MaterialPrimarySwitchPreference
             android:defaultValue="false"
@@ -90,7 +129,18 @@
         <com.tsinbei.pixelxpert.ui.preferences.MaterialRangeSliderPreference
             android:key="statusbarPaddings"
             android:summary="@string/sb_padding_summary"
-            android:title="@string/sb_padding_title"
+            android:title="@string/sb_portrait_padding_title"
+            app:defaultValue="-.5,100.5"
+            app:iconSpaceReserved="false"
+            app:maxVal="100.5"
+            app:minVal="-.5"
+            app:tickInterval=".5"
+            app:valueCount="2" />
+
+        <com.tsinbei.pixelxpert.ui.preferences.MaterialRangeSliderPreference
+            android:key="qsStatusbarPaddings"
+            android:summary="@string/sb_padding_summary"
+            android:title="@string/sb_landscape_padding_title"
             app:defaultValue="-.5,100.5"
             app:iconSpaceReserved="false"
             app:maxVal="100.5"

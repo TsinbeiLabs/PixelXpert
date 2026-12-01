@@ -127,7 +127,8 @@ public class TaskbarActivator extends XposedModPack {
 	@SuppressLint("DiscouragedApi")
 	@Override
 	public void onPackageLoaded(XposedModuleInterface.PackageReadyParam PRParam) throws Throwable {
-		ReflectedClass DeviceProfileBuilderClass = ReflectedClass.of("com.android.launcher3.DeviceProfile$Builder");
+		ReflectedClass DeviceProfileBuilderClass = ReflectedClass.ofIfPossible("com.android.launcher3.deviceprofile.DeviceProfileBuilder");
+		if (DeviceProfileBuilderClass.getClazz() == null) DeviceProfileBuilderClass = ReflectedClass.of("com.android.launcher3.DeviceProfile$Builder");
 		ReflectedClass TaskbarActivityContextClass = ReflectedClass.of("com.android.launcher3.taskbar.TaskbarActivityContext");
 //		ReflectedClass LauncherModelClass = ReflectedClass.of("com.android.launcher3.LauncherModel");
 //		ReflectedClass LauncherModelFactoryClass = ReflectedClass.of("com.android.launcher3.LauncherModel_Factory");
@@ -145,6 +146,21 @@ public class TaskbarActivator extends XposedModPack {
 		TopTaskTrackerClass = ReflectedClass.of("com.android.quickstep.TopTaskTracker");
 		ReflectedClass DevicePropertiesClass = ReflectedClass.ofIfPossible("com.android.launcher3.deviceprofile.DeviceProperties");
 		ReflectedClass TaskbarConfigurationClass = ReflectedClass.ofIfPossible("com.android.launcher3.deviceprofile.TaskbarConfiguration");
+		DisplayControllerInfoClass.before("isLargeScreen").run(param -> {
+			if (taskbarMode != TASKBAR_DEFAULT) param.setResult(taskbarMode == TASKBAR_ON);
+		});
+		ReflectedClass.ofIfPossible("com.android.launcher3.taskbar.PerDisplayTaskbarResource")
+				.before("isTaskbarEnabled").run(param -> {
+					if (taskbarMode != TASKBAR_DEFAULT) param.setResult(taskbarMode == TASKBAR_ON);
+				});
+		ReflectedClass.ofIfPossible("com.android.launcher3.deviceprofile.DeviceProperties$Factory")
+				.after("createDeviceProperties").run(param -> {
+					if (taskbarMode == TASKBAR_DEFAULT || param.getResult() == null) return;
+					Object props = param.getResult();
+					Object config = getObjectField(props, "taskbarConfiguration");
+					if (config != null) setObjectField(config, "isTaskbarPresent", taskbarMode == TASKBAR_ON);
+					if (taskbarMode == TASKBAR_ON) trySetBooleanField(props, "isPhone", false);
+				});
 
 		//3 button nav order on A15+
 		AbstractNavButtonLayoutterClass
@@ -172,8 +188,8 @@ public class TaskbarActivator extends XposedModPack {
 		TaskbarConfigurationClass
 				.afterConstruction()
 				.run(param -> {
-					if(taskbarMode == TASKBAR_ON) {
-						setObjectField(param.thisObject, "isTaskbarPresent", true);
+					if(taskbarMode != TASKBAR_DEFAULT) {
+						setObjectField(param.thisObject, "isTaskbarPresent", taskbarMode == TASKBAR_ON);
 					}
 				});
 

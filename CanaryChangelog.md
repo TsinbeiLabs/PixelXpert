@@ -1,5 +1,20 @@
 **6.0.0**
 
+- Bound community chips to remaining start-side width after native content, and observe native heads-up pin/unpin callbacks with listener cleanup
+- Restore the latest system-requested icon visibility when disabling Duo; add short cancellable ring transitions and English/Chinese accessibility state descriptions
+- Clean up native tint registration when its initial callback fails, and continue media/subscription cleanup after individual callback failures
+- Added an experimental Duo Canvas status ring with battery, Wi-Fi, dual-SIM state and optional separately installed PHDP progress; replaces the supported system icon cluster
+- Added opt-in Google DocumentsUI default date sorting; ongoing-notification protection reuses its existing setting
+- Added display-only now-playing and notification-progress chips with shared start-side placement, lockscreen/heads-up hiding and callback cleanup
+- Unified Scene/view lockscreen gestures with real double-tap detection, live dozing state, main-thread ambient-tap scheduling and torch cleanup on movement/release/cancel/unlock
+- Registered native per-view status-bar tint receivers for Duo and the chips, with detach cleanup
+- Preserve activated/selected lockscreen shortcut backgrounds; restore native tint/state handling and target the Compose shortcut Painter lambda
+- Added opt-in Google Phone transcription-feedback chip and notification hiding, adapted from PixelInjector
+- Followed PixelXpert-Next v6.1.6 compatibility fixes for capture models, call vibration registration, Scene pulldown, power gestures, flat standby, AOD icons, Compose clock/chip separation, volume tile long-click and taskbar targets
+- Refuse unsafe module hot reload until full listener/thread/view retirement is implemented
+- Added community source revisions, modification notices and README credits; Debug and test-signed Release/R8 builds were verified on November 30, with device validation still pending
+
+- Added an optional adaptive-brightness shortcut beside the QS brightness slider and separate portrait/landscape status-bar padding controls
 - Fixed Gboard clipboard history limits and age filtering on Android 17 Gboard 18.6
 - Added installed AOSP Perfect Icons as a Launcher icon source, with exact activity/package mappings, native adaptive color layers, foreground-derived themed masks, per-app exclusions and cache restoration
 - Fixed in-app module updates by detaching the complete module and APK installation transaction from the app process before Package Manager replaces it

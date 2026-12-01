@@ -35,6 +35,7 @@ public class QSBrightnessSlider extends XposedModPack {
 	private boolean brightnessInQqs = false;
 
 	private Class<?> function0Class = null;
+	private Class<?> function1Class = null;
 	private Class<?> function2Class = null;
 	private Class<?> function3Class = null;
 	private Object kotlinUnit = null;
@@ -43,6 +44,10 @@ public class QSBrightnessSlider extends XposedModPack {
 	private Method brightnessContainerMethod = null;
 	private Constructor<?> containerColorsConstructor = null;
 	private Method rememberViewModelMethod = null;
+	private Method androidViewMethod = null;
+	private Object androidViewFactory;
+	private Object androidViewUpdate;
+	private boolean autoBrightnessToggle;
 	private Object sceneBrightnessElementKey = null;
 
 	private Object qsFragment = null;
@@ -73,6 +78,7 @@ public class QSBrightnessSlider extends XposedModPack {
 	public void onPreferenceUpdated(String... key) {
 		brightnessBelowTiles = Xprefs.getBoolean("qs_brightness_slider_bottom", false);
 		brightnessInQqs = Xprefs.getBoolean("qqs_brightness_slider", false);
+		autoBrightnessToggle = Xprefs.getBoolean("QSAutoBrightnessToggle", false);
 	}
 
 	@Override
@@ -456,10 +462,20 @@ public class QSBrightnessSlider extends XposedModPack {
 		ClassLoader cl = sysUiClassLoader();
 		try {
 			function0Class = findClassIfExists(className("kotlin.jvm.functions", "Function0"), cl);
+			function1Class = findClassIfExists(className("kotlin.jvm.functions", "Function1"), cl);
 			function2Class = findClassIfExists(className("kotlin.jvm.functions", "Function2"), cl);
 			function3Class = findClassIfExists(className("kotlin.jvm.functions", "Function3"), cl);
 		} catch (Throwable t) {
 		}
+		try {
+			Class<?> androidViewClass = findClassIfExists("androidx.compose.ui.viewinterop.AndroidView_androidKt", cl);
+			for (Method m : androidViewClass.getDeclaredMethods()) {
+				if ("AndroidView".equals(m.getName())) {
+					for (Class<?> type : m.getParameterTypes()) if (className("androidx.compose.runtime", "Composer").equals(type.getName())) { androidViewMethod = m; m.setAccessible(true); break; }
+					if (androidViewMethod != null) break;
+				}
+			}
+		} catch (Throwable ignored) { }
 
 		try {
 			Class<?> sysUiViewModelKt = findClassIfExists(className("com.android.systemui.lifecycle", "SysUiViewModelKt"), cl);
@@ -628,8 +644,34 @@ public class QSBrightnessSlider extends XposedModPack {
 			}
 
 			brightnessContainerMethod.invoke(null, args);
+			if (autoBrightnessToggle) composeAutoBrightnessToggle(composer);
 		} catch (Throwable ignored) {
 		}
+	}
+
+	private void composeAutoBrightnessToggle(Object composer) {
+		if (androidViewMethod == null || function1Class == null) return;
+		try {
+			if (androidViewFactory == null) {
+				androidViewFactory = Proxy.newProxyInstance(function1Class.getClassLoader(), new Class<?>[]{function1Class}, (proxy, method, args) ->
+					"invoke".equals(method.getName()) && args != null && args.length > 0 && args[0] instanceof Context
+							? new AutoBrightnessButton((Context) args[0]) : null);
+				androidViewUpdate = Proxy.newProxyInstance(function1Class.getClassLoader(), new Class<?>[]{function1Class}, (proxy, method, args) -> {
+					if ("invoke".equals(method.getName()) && args != null && args.length > 0 && args[0] instanceof AutoBrightnessButton) ((AutoBrightnessButton) args[0]).sync();
+					return kotlinUnit;
+				});
+			}
+			Class<?>[] types = androidViewMethod.getParameterTypes(); Object[] args = new Object[types.length];
+			int composerIndex = -1, functionIndex = 0;
+			for (int i = 0; i < types.length; i++) {
+				if (className("androidx.compose.runtime", "Composer").equals(types[i].getName())) composerIndex = i;
+				else if (function1Class.isAssignableFrom(types[i])) args[i] = functionIndex++ == 0 ? androidViewFactory : androidViewUpdate;
+				else if (className("androidx.compose.ui", "Modifier").equals(types[i].getName())) args[i] = modifierCompanion;
+				else if (types[i] == int.class || types[i] == long.class) args[i] = 0;
+			}
+			if (composerIndex < 0) return; args[composerIndex] = composer;
+			androidViewMethod.invoke(null, args);
+		} catch (Throwable ignored) { }
 	}
 
 	private Object containerColors() {
